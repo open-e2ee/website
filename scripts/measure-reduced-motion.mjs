@@ -37,8 +37,8 @@
  * The reel and not the wide console, because the reel is the teaching
  * animation this page plays on its own. The console waits on a reader pressing
  * Start and then three more controls, and driving all four is what
- * `scripts/demo-smoke.mjs` is. The dwell table under test is shared: the reel's
- * session and message frames carry `playback.ts`'s own dwells.
+ * `scripts/demo-smoke.mjs` is. The dwell table under test is partly shared: the
+ * reel's session, `sent` and `opened` frames carry `playback.ts`'s own dwells.
  */
 
 import { existsSync, rmSync } from 'node:fs';

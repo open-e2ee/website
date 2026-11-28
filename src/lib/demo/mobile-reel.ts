@@ -139,11 +139,15 @@ export const MOBILE_DWELL_MS: Readonly<Record<MobileFrame['kind'], number>> = {
   register: 1800,
   keygen: 1900,
   publish: 1900,
-  /* The session and the message frames carry the console's own dwells —
+  /* The session, `sent` and `opened` frames carry the console's own dwells —
      `STEP_DWELL_MS` in `playback.ts` — because the two figures tell one story
      and a reader who has watched either has learned its pace. The overture
      frames above keep their own: the console spreads that stretch over steps
-     this reel does not have. */
+     this reel does not have. `cross`, `stored` and `deliver` keep the reading
+     dwells that the console's delivery steps had before those steps were
+     held to the speed of delivery: each of these frames carries a caption
+     to read, so a shorter hold here needs a change to the captions and not
+     only to this table. */
   session: 3200,
   sent: 3200,
   cross: 2200,
