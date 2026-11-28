@@ -21,7 +21,7 @@ import ExpoKeyMap from '../../components/diagrams/ExpoKeyMap.astro';
 
 [`signalapp/libsignal-protocol-javascript`](https://github.com/signalapp/libsignal-protocol-javascript) shows its latest push on 4 August 2021. Its repository description reads "This library is no longer maintained." The repository had 1,960 stars on 1 August 2026.
 
-It ranked first in the 24 July 2026 GitHub search for "signal protocol typescript." A [tutorial updated in January 2026](https://www.w3tutorials.net/blog/working-example-for-signal-protocol-in-js/) still called it "the official JavaScript implementation of the Signal Protocol."
+It ranked first in the 24 July 2026 GitHub search for "signal protocol typescript."
 
 **2. The replacement does not target React Native.**
 
@@ -55,7 +55,7 @@ The `uuid` package [changed its code](https://github.com/uuidjs/uuid/pull/537) t
 
 `react-native-quick-crypto` [does not run in Expo Go](https://github.com/margelo/react-native-quick-crypto/issues/300). An [open Android issue](https://github.com/margelo/react-native-quick-crypto/issues/1059) reports a `libcrypto.so` collision with SQLCipher-based libraries. An encrypted app can need both components.
 
-Reported Hermes measurements also show a cost for pure JavaScript crypto. Wallet creation took [33.5s on Hermes and 14.4s on JSC](https://github.com/facebook/hermes/issues/626) on an iPhone 11 Pro. [`crypto-js` operations increased from 1.5s to 6s](https://github.com/facebook/hermes/issues/735) in another report.
+Reported Hermes measurements also show a cost for pure JavaScript crypto. Wallet creation took [33.5s on Hermes and 14.4s on JSC](https://github.com/meta/hermes/issues/626) on an iPhone 11 Pro. [`crypto-js` operations increased from 1.5s to 6s](https://github.com/facebook/hermes/issues/735) in another report.
 
 The OpenE2EE Signal Protocol SDK implements the protocol in TypeScript. It uses `@noble/curves`, `@noble/hashes`, `@noble/ciphers`, and `@noble/post-quantum`. The protocol code adds no native crypto module. On React Native and Expo, the SDK reads random bytes only from the global `crypto.getRandomValues`, so the app installs `react-native-get-random-values` 2.x or `react-native-quick-crypto` and loads it before the first SDK call. If no secure source exists, the SDK throws `SecureRandomUnavailableError` and does not use an insecure fallback.
 
