@@ -109,12 +109,11 @@ export const STEP_DWELL_MS: DwellTable = {
      not a frame with a change to hold. */
   'devices-ready': 600,
   'bundles-published': 1500,
-  /* Carries the spent-key flight — a key leaving the responder's relay shelf
-     for the initiating phone — and the shelf's count dropping. The one moment
-     the reel shows whose prekeys a session costs, so it gets the reel's
-     slowest crossing: the key flies at 1.75× the shared flight clock —
-     `DemoScene.astro` says why — which is 2.8s of travel inside this hold,
-     plus the landing's beat to be absorbed into the wheel. */
+  /* The one moment the reel shows whose prekeys a session costs. The key
+     leaves the responder's relay shelf for the initiating phone, the shelf's
+     count drops, and the initiator's train derives. The key's flight is the
+     network part of this step, so it plays at `PREKEY_FETCH_MS` and not at
+     this dwell. The dwell is the time to read what the session did. */
   'session-established': 3200,
   /* Two message keys fly from the wheel and each turns its keyhole in
      sequence — the second launches at 0.35 of the flight, so its turn ends
@@ -146,6 +145,22 @@ export const STEP_DWELL_MS: DwellTable = {
 
 /** What an unlisted step is held for. Long enough to see a state change. */
 export const DEFAULT_DWELL_MS = 1400;
+
+/*
+ * How long the spent prekey takes to fly from the responder's shelf to the
+ * initiator's train, in milliseconds of presentation. The wide scene and the
+ * narrow reel both use it.
+ *
+ * The flight stands for one request to the relay and its answer: the initiator
+ * fetches the responder's bundle. A reader takes the flight's time as the speed
+ * of that fetch, so it is held at the speed of the network and not at a reading
+ * pace. No measurement isolates the fetch, so the figure is held under the
+ * delivery's ceiling: one request through the relay is not slower than a whole
+ * message through it. `demo-playback.test.mjs` holds it there. The relay trace
+ * (`data-route`) shows the route after the key lands, and the step's dwell
+ * gives the time to read it.
+ */
+export const PREKEY_FETCH_MS = 100;
 
 export type PlaybackState = 'idle' | 'playing' | 'paused' | 'done';
 

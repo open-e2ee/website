@@ -458,8 +458,13 @@ const LOCKS = [
      * apart. The wide console's status line makes the same distinction with
      * the same role, so a failure reads the same on either screen.
      */
+    /* Frames in a row that share a line are one line on the screen: a write of
+       the same text would announce it again and start a new caption for
+       anything that watches the line. */
     const narrate = (text: string) => {
-      caption.textContent = text;
+      /* A failure's text is never a frame's caption, so the text alone
+         tells a new line from the same one. */
+      if (caption.textContent !== text) caption.textContent = text;
       delete caption.dataset.state;
     };
 
@@ -543,6 +548,8 @@ const LOCKS = [
 
     let frames: readonly MobileFrame[] | null = null;
     let dwells: Readonly<Record<MobileFrame['kind'], number>> | null = null;
+    /* The prekey fetch's flight, from the module that owns the reel's times. */
+    let prekeyFetchMs = 0;
     let index = 0;
     let timer: number | null = null;
     let booting = false;
@@ -643,6 +650,7 @@ const LOCKS = [
         await run.stop();
         frames = reel.buildMobileReel(events, names);
         dwells = reel.MOBILE_DWELL_MS;
+        prekeyFetchMs = reel.PREKEY_FETCH_MS;
         /* The reel is only now something the figure has, which is what lifts
            the curtain — held back until the opening has finished, so an
            opening that threw leaves the reader the button that starts one
@@ -770,8 +778,9 @@ const LOCKS = [
      * while the envelope rests at its start, the forced read commits that
      * placement, and the release is a single write of the distance — the
      * wide `rideWire`. Under reduced motion the traveler is simply not
-     * drawn: it exists only to be watched moving, and the slab and bubble
-     * carry the whole fact.
+     * drawn: it exists only to be watched moving, and the route trace and
+     * the bubble carry the whole fact. (The slab is in the bay for one short
+     * frame only, so it does not carry the fact alone.)
      */
     function fly(fromBox: HTMLElement, toBox: HTMLElement, side: MobileSide, dwell: number) {
       if (reducedMotion.matches) return;
@@ -945,6 +954,15 @@ const LOCKS = [
        sealed state without replaying the flight that produced it. The rail
        stands through both faces, the wide tile's rule, so there is nothing
        to fold — the barrels' angle is the whole difference. */
+    /* The packet's face on each frame of the trip: its size, its addressee
+       and the locks. Asserted rather than animated, so a loop resumed
+       mid-message still travels sealed. */
+    function addressPacket(frame: { to: MobileSide; bytes?: number }) {
+      envelopeSize.textContent = sizeLabel(frame.bytes);
+      envelopeTo.textContent = names[frame.to];
+      setKeyholes(true);
+    }
+
     function setKeyholes(locked: boolean) {
       for (const kind of KINDS) {
         keyholes[kind].dataset.locked = String(locked);
@@ -1049,11 +1067,21 @@ const LOCKS = [
     /* The spent prekey: the agreement consumes one of the responder's
        published keys, so an outlined key leaves the shelf's own glyph for the
        initiator's chain wheel — publish's stock, being drawn down — routed
-       along the initiator's wire, because the fetch came over it. The chip
-       glows busy while its shelf is served, the wide shelf's own light. */
-    function spendPrekey(spend: { from: MobileSide; to: MobileSide }, dwell: number) {
-      bundles[spend.from].dataset.busy = 'true';
-      if (reducedMotion.matches) return;
+       along the initiator's wire, because the fetch came over it. The fetch
+       is one request and its answer, so the key flies at the network's speed
+       (`PREKEY_FETCH_MS`, the wide scene's figure) and not at reading pace.
+       The shelf and the wire keep its route for the frame, so the reader can
+       still see where it came from. The shelf does not glow busy and the wire
+       does not light: either one, held for the frame, draws a fetch that
+       takes the whole frame. Under reduced motion no key flies, so the train
+       is deriving from the start of the frame, as in the wide scene. */
+    function spendPrekey(spend: { from: MobileSide; to: MobileSide }) {
+      traceRoute(links[spend.to]);
+      traceRoute(bundles[spend.from]);
+      if (reducedMotion.matches) {
+        trains[spend.to].dataset.deriving = 'true';
+        return;
+      }
       spentKey.hidden = false;
       spentKey.style.transitionDuration = '0s';
       spentKey.style.removeProperty('offset-distance');
@@ -1065,9 +1093,7 @@ const LOCKS = [
       void spentKey.offsetWidth;
       spentKey.dataset.landSide = spend.to;
       spentKey.dataset.flying = 'true';
-      /* Slower than the envelope's cap, the wide spend's proportion:
-         this is the one flight that crosses the whole figure. */
-      spentKey.style.transitionDuration = `${Math.min(FLIGHT_CAP_MS * 1.5, dwell * FLIGHT_SHARE)}ms`;
+      spentKey.style.transitionDuration = `${prekeyFetchMs}ms`;
       spentKey.style.setProperty('offset-distance', '100%');
     }
 
@@ -1098,6 +1124,21 @@ const LOCKS = [
       slabs[side].dataset.holding = String(
         slabs[side].querySelector('.demo-mobile-slab') !== null,
       );
+    }
+
+    /*
+     * The route a fast trip took, kept on the parts it went through — the
+     * wide `traceRoute`. The trip frames are held at the speed of delivery,
+     * so the envelope is at each stop for a moment only. The trace stays on
+     * the sender's wire, the recipient's bay, and the recipient's wire from
+     * the frame that reached each one to the end of `relayed`, so the reader
+     * can see that the envelope went through the relay. The prekey fetch is
+     * traced the same way, for its frame. `show` clears the trace.
+     */
+    const routed = [links.a, links.b, slabs.a, slabs.b, bundles.a, bundles.b];
+
+    function traceRoute(part: HTMLElement) {
+      part.dataset.route = 'true';
     }
 
     /* The publish burst: the outlined public halves leave the device's key
@@ -1234,6 +1275,11 @@ const LOCKS = [
       /* The wires rest with the other transient lights: a frame that moves
          material over one relights it below, for exactly its dwell. */
       setLinkTraffic(null);
+      /* The trip's frames add to one route, and the frame after the trip
+         keeps it. Every other frame starts with none. */
+      if (frame.kind !== 'stored' && frame.kind !== 'deliver' && frame.kind !== 'relayed') {
+        for (const part of routed) delete part.dataset.route;
+      }
       switch (frame.kind) {
         case 'reset':
           for (const side of ['a', 'b'] as const) {
@@ -1301,12 +1347,7 @@ const LOCKS = [
             if (frame.ratchet === 'double') feeders[side].pq.dataset.engaged = 'false';
             else delete feeders[side].pq.dataset.engaged;
           }
-          if (frame.spend) {
-            /* The initiator's wire carries the pull: the prekey comes down to
-               the device that asked for it. */
-            setLinkTraffic(frame.spend.to, 'to-device');
-            spendPrekey(frame.spend, dwells?.session ?? 0);
-          }
+          if (frame.spend) spendPrekey(frame.spend);
           break;
         case 'sent': {
           /* The bubble first, dim: the message as typed, on its own screen —
@@ -1355,30 +1396,29 @@ const LOCKS = [
           }
           break;
         }
-        case 'cross':
-          envelopeSize.textContent = sizeLabel(frame.bytes);
-          envelopeTo.textContent = names[frame.to];
-          /* Asserted rather than animated: a loop resumed mid-message must
-             still cross sealed. */
-          setKeyholes(true);
-          setLinkTraffic(frame.from, 'to-signal-relay');
+        case 'depart':
+          addressPacket(frame);
           /* The sealed tile contracts into the packet the wire carries —
              the addressing and the rail fold away, the byte count is the
-             whole face — and only then rides, into the addressee's bay (the
-             wide rack's rule: a message waiting over the sender's own
-             mailbox would draw the relay handing it back). A loop resumed
-             on this frame crosses as the packet without the contraction it
-             missed. */
-          if (!reducedMotion.matches && !envelope.hidden && envelope.dataset.packet !== 'true') {
-            refaceDone = () =>
-              fly(envelopeRests[frame.from], slabs[frame.to], frame.from, dwells?.cross ?? 0);
-            reface(() => {
-              envelope.dataset.packet = 'true';
-            });
-          } else {
+             whole face — while the reader reads what leaves. The contraction
+             is here and not in the trip, because the trip is too short to
+             hold it. `reface` makes the swap with no motion for a reader who
+             asked for less, for a hidden tile, and for a tile that is already
+             the packet. Nothing waits on it: the trip starts on the next
+             frame. */
+          reface(() => {
             envelope.dataset.packet = 'true';
-            fly(envelopeRests[frame.from], slabs[frame.to], frame.from, dwells?.cross ?? 0);
-          }
+          });
+          break;
+        case 'cross':
+          addressPacket(frame);
+          envelope.dataset.packet = 'true';
+          setLinkTraffic(frame.from, 'to-signal-relay');
+          traceRoute(links[frame.from]);
+          /* Into the addressee's bay — the wide rack's rule: a message
+             waiting over the sender's own mailbox would draw the relay
+             handing it back. */
+          fly(envelopeRests[frame.from], slabs[frame.to], frame.from, dwells?.cross ?? 0);
           break;
         case 'stored': {
           land();
@@ -1387,16 +1427,16 @@ const LOCKS = [
           slab.textContent = sizeLabel(frame.bytes);
           slabs[frame.to].append(slab);
           updateHolding(frame.to);
+          traceRoute(slabs[frame.to]);
           break;
         }
         case 'deliver': {
-          envelopeSize.textContent = sizeLabel(frame.bytes);
-          envelopeTo.textContent = names[frame.to];
-          setKeyholes(true);
+          addressPacket(frame);
           /* Asserted like the seal: what leaves the mailbox is the packet
              the wire brought it. */
           envelope.dataset.packet = 'true';
           setLinkTraffic(frame.to, 'to-device');
+          traceRoute(links[frame.to]);
           fly(slabs[frame.to], envelopeRests[frame.to], frame.to, dwells?.deliver ?? 0);
           /* The relay hands rows over in the order it took them — and hands
              them *over*: the oldest slab leaves with its owner, because the
@@ -1405,6 +1445,10 @@ const LOCKS = [
           updateHolding(frame.to);
           break;
         }
+        /* `relayed` has no case: nothing moves. The packet is on the
+           recipient's device, the wire is dark, and the route and the relay's
+           line stay for the reader. This frame is what the trip's frames are
+           read in. */
         case 'opened': {
           turnChain(frame.side);
           if (frame.decryptMs !== undefined)
@@ -2351,6 +2395,47 @@ const LOCKS = [
 
   .demo-mobile-slabs[data-holding='true'] .demo-mobile-slabs-empty {
     display: none;
+  }
+
+  /*
+   * The route of a fast trip, on the parts it went through (`traceRoute` in
+   * the script) — the wide scene's trace in this figure. The envelope and the
+   * spent prekey move at the network's speed, so each is at a stop for a
+   * moment only, and the trace is how the reader sees the way they went.
+   *
+   * A thin accent outline, and nothing more, the wide trace's dress: no glow,
+   * no raised surface and no sweep, so it does not read as traffic on a lit
+   * wire, as a row in the bay, or as a busy shelf. An outline and not the
+   * border, because the border is what `data-active` paints.
+   *
+   * Held, then faded, the wide timing. The hold is a delay and the fade is a
+   * duration, so under reduced motion the blanket rule keeps the hold and
+   * the trace goes out in one frame. It fades before the frame that holds it
+   * ends, and it delays nothing: what it traces has already arrived.
+   */
+  .demo-mobile-link[data-route='true'],
+  .demo-mobile-slabs[data-route='true'],
+  .demo-mobile-bundle[data-route='true'] {
+    outline: 1.5px solid transparent;
+    outline-offset: -1.5px;
+    animation: demo-mobile-route-trace 600ms ease-in 1200ms both;
+  }
+
+  /* The chip has no box of its own to draw on, so its trace stands just
+     outside the key and the count. */
+  .demo-mobile-bundle[data-route='true'] {
+    outline-offset: 2px;
+    border-radius: var(--oe-radius-sm);
+  }
+
+  @keyframes demo-mobile-route-trace {
+    from {
+      outline-color: color-mix(in srgb, var(--oe-accent) 70%, transparent);
+    }
+
+    to {
+      outline-color: transparent;
+    }
   }
 
   .demo-mobile-slabs :global(.demo-mobile-slab) {

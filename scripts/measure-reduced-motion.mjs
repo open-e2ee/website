@@ -75,10 +75,13 @@ const POLL_MS = 200;
 /*
  * How many frames are watched, and the floor the time across them has to clear.
  *
- * Four captions is three dwells. The shortest three in `MOBILE_DWELL_MS` are
- * 1400, 1800 and 1800 ms, so a reel spending its dwells cannot come near this
- * floor and a reel whose dwells collapsed to the tokens' 0.01 ms cannot come
- * near it from the other side. The floor sits between the two by two orders of
+ * Four captions is three dwells. The first four captions are the overture's,
+ * and its frames hold 1800 ms or more each, so a reel spending its dwells
+ * cannot come near this floor and a reel whose dwells collapsed to the tokens'
+ * 0.01 ms cannot come near it from the other side. (The trip frames, at 40, 20
+ * and 40 ms, share one caption with the frame after them, and the reel writes
+ * a caption only when its text changes, so no line on screen is that short:
+ * `tests/demo-mobile-reel.test.mjs` holds each line to this floor.) The floor sits between the two by two orders of
  * magnitude, so it reads the collapse rather than the machine.
  */
 const FRAMES_WATCHED = 4;

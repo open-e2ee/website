@@ -5258,14 +5258,21 @@ test('the spent key carries its transition on the flying state, never at rest', 
   /* The property is the one the placement writes. The key rides a motion path
      — the rack, the wire, the wheel — so what animates is `offset-distance`,
      and a rule that transitioned `transform` instead would leave the crossing
-     to happen in a single frame. The clock is still the shared one: the
-     crossing is a multiple of `--demo-flight-ms` rather than a number of its
-     own, which is what keeps it inside the step's dwell when that dwell
-     moves. */
+     to happen in a single frame. The clock is the fetch's own,
+     `--demo-fetch-ms`, which `scene-view.ts` writes from `PREKEY_FETCH_MS`:
+     the flight is one request through the relay, so it is held at the
+     network's speed and not at a share of the step's reading dwell
+     (`--demo-flight-ms`). `demo-playback.test.mjs` holds the constant under
+     its ceiling. */
   assert.match(
     flying[0].body,
-    /transition:\s*offset-distance\s+calc\(var\(--demo-flight-ms/,
-    'the flying state no longer flies on --demo-flight-ms, so the key crosses the gap at a ' +
-      'speed unrelated to the step holding it',
+    /transition:\s*offset-distance\s+var\(--demo-fetch-ms\)/,
+    'the flying state no longer flies on --demo-fetch-ms, so the key crosses the gap at a ' +
+      'speed other than the fetch it stands for',
+  );
+  assert.doesNotMatch(
+    flying[0].body,
+    /--demo-flight-ms/,
+    'the flying state reads the step\'s flight clock, which is a share of a reading dwell',
   );
 });

@@ -87,6 +87,7 @@ data-public
 data-pulse
 data-registered
 data-rewind
+data-route
 data-scene-account
 data-scene-activate
 data-scene-chat

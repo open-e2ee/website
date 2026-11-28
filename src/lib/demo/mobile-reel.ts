@@ -36,6 +36,10 @@
 import type { TraceEvent } from './trace.ts';
 import { humanBytes } from './units.ts';
 
+/* The reel draws the same prekey fetch as the wide scene, so it reads the
+   same flight time from the same owner. */
+export { PREKEY_FETCH_MS } from './playback.ts';
+
 /** A device. The relay is not one — same rule as `scene-view.ts`. */
 export type MobileSide = 'a' | 'b';
 
@@ -94,7 +98,17 @@ export type MobileFrame =
       readonly encryptMs?: number;
       readonly caption: string;
     }
-  /** The sealed envelope travels device → the recipient's mailbox. */
+  /** The sealed envelope, at the sender's wire: it contracts to a packet,
+      and the caption says what leaves. A reading frame, so nothing moves on
+      the network yet. */
+  | {
+      readonly kind: 'depart';
+      readonly from: MobileSide;
+      readonly to: MobileSide;
+      readonly bytes?: number;
+      readonly caption: string;
+    }
+  /** The packet travels device → the recipient's mailbox. */
   | {
       readonly kind: 'cross';
       readonly from: MobileSide;
@@ -112,6 +126,15 @@ export type MobileFrame =
   /** The envelope travels mailbox → its owner's device. */
   | {
       readonly kind: 'deliver';
+      readonly to: MobileSide;
+      readonly bytes?: number;
+      readonly caption: string;
+    }
+  /** The envelope is on the recipient's device. A reading frame: the relay's
+      line stays on screen, and the route that the envelope took stays drawn,
+      so the reader can follow a trip that took a moment. */
+  | {
+      readonly kind: 'relayed';
       readonly to: MobileSide;
       readonly bytes?: number;
       readonly caption: string;
@@ -143,16 +166,25 @@ export const MOBILE_DWELL_MS: Readonly<Record<MobileFrame['kind'], number>> = {
      `STEP_DWELL_MS` in `playback.ts` — because the two figures tell one story
      and a reader who has watched either has learned its pace. The overture
      frames above keep their own: the console spreads that stretch over steps
-     this reel does not have. `cross`, `stored` and `deliver` keep the reading
-     dwells that the console's delivery steps had before those steps were
-     held to the speed of delivery: each of these frames carries a caption
-     to read, so a shorter hold here needs a change to the captions and not
-     only to this table. */
+     this reel does not have. */
   session: 3200,
   sent: 3200,
-  cross: 2200,
-  stored: 1800,
-  deliver: 1400,
+  /* The frame before the trip: the envelope contracts to a packet at the
+     sender's wire while the reader reads what leaves. It keeps the dwell that
+     the trip had when the trip carried this caption. */
+  depart: 2200,
+  /* The trip itself: up the sender's wire, into the recipient's mailbox, and
+     down the recipient's wire. These are the console's delivery dwells
+     (`STEP_DWELL_MS` in-transit, stored and delivered), so the reel draws the
+     trip no slower than the product makes it. A frame this short cannot carry
+     its own caption, so the three frames and `relayed` share one line, and
+     the reader reads it in `relayed`. */
+  cross: 40,
+  stored: 20,
+  deliver: 40,
+  /* The frame after the trip, with the relay's line still on screen: the
+     same reading time as the other frames whose line has two clauses. */
+  relayed: 3200,
   /* The one departure from the console's table: the opened frame pays the
      packet's expansion and the tile's fold into the bubble inside its own
      dwell — beats the wide scene spreads over neighboring steps — so it
@@ -173,6 +205,23 @@ export const MOBILE_SCRIPT: readonly { readonly from: MobileSide; readonly text:
   { from: 'a', text: 'Can you send them over?' },
   { from: 'b', text: 'On the way.' },
 ];
+
+/*
+ * The relay's line, on screen for the whole trip and the frame after it.
+ *
+ * It says what the relay does with the envelope and not what it is unable to
+ * do. "Cannot read" is the absolute `design/DESIGN.md` rules out (untrue of a
+ * hostile relay, which /security states plainly), and naming the ciphertext
+ * makes the same point from the side that is checkable: ciphertext is what the
+ * mailbox holds. "Delivers" is what the relay does next: it sends the row to
+ * the recipient's open socket when it stores it (`playback.ts`). The line
+ * names no speed, because the trip that it explains is drawn at the speed the
+ * product delivers.
+ */
+const signalRelayLine = (to: string, bytes: number | undefined): string =>
+  bytes === undefined
+    ? `The relay stores a row of ciphertext in ${to}’s mailbox, then delivers it.`
+    : `The relay stores ${humanBytes(bytes)} of ciphertext in ${to}’s mailbox, then delivers it.`;
 
 const side = (actor: TraceEvent['actor'] | TraceEvent['from']): MobileSide | null =>
   actor === 'a' || actor === 'b' ? actor : null;
@@ -286,11 +335,21 @@ export function buildMobileReel(
           caption: `${names[from]}’s message keys seal the envelope — the ratchet steps.`,
         });
         frames.push({
-          kind: 'cross',
+          kind: 'depart',
           from,
           to,
           ...(bytes === undefined ? {} : { bytes }),
           caption: 'Only ciphertext leaves the phone.',
+        });
+        /* The trip's line is the storing step's, and that step comes later.
+           The frame takes the line without a size now, and the storing step
+           replaces it when it measures the row. */
+        frames.push({
+          kind: 'cross',
+          from,
+          to,
+          ...(bytes === undefined ? {} : { bytes }),
+          caption: signalRelayLine(names[to], undefined),
         });
       }
     }
@@ -302,20 +361,17 @@ export function buildMobileReel(
           typeof event.measures?.ciphertextBytes === 'number'
             ? event.measures.ciphertextBytes
             : undefined;
+        const caption = signalRelayLine(names[to], bytes);
+        /* The trip into this mailbox is one line on the screen, so the
+           frame that started it takes the size this step measured. */
+        const crossing = frames.findLastIndex((f) => f.kind === 'cross' && f.to === to);
+        const cross = frames[crossing];
+        if (cross?.kind === 'cross') frames[crossing] = { ...cross, caption };
         frames.push({
           kind: 'stored',
           to,
           ...(bytes === undefined ? {} : { bytes }),
-          /* The relay's own line, and it says what the relay holds rather than
-             what it is unable to do. "Cannot read" is the absolute
-             `design/DESIGN.md` rules out — untrue of a hostile relay, which
-             /security states plainly — and naming the ciphertext makes the
-             same point from the side that is checkable: a row of ciphertext is
-             what the mailbox has. */
-          caption:
-            bytes === undefined
-              ? `${names[to]}’s mailbox holds a row of ciphertext.`
-              : `${names[to]}’s mailbox holds ${humanBytes(bytes)} of ciphertext.`,
+          caption,
         });
       }
     }
@@ -332,14 +388,11 @@ export function buildMobileReel(
         const stored = [...frames]
           .reverse()
           .find((f) => f.kind === 'stored' && f.to === to);
-        frames.push({
-          kind: 'deliver',
-          to,
-          ...(stored?.kind === 'stored' && stored.bytes !== undefined
-            ? { bytes: stored.bytes }
-            : {}),
-          caption: `${names[to]}’s device fetches the envelope.`,
-        });
+        const filed =
+          stored?.kind === 'stored' && stored.bytes !== undefined ? { bytes: stored.bytes } : {};
+        const caption = stored?.kind === 'stored' ? stored.caption : signalRelayLine(names[to], undefined);
+        frames.push({ kind: 'deliver', to, ...filed, caption });
+        frames.push({ kind: 'relayed', to, ...filed, caption });
         frames.push({
           kind: 'opened',
           side: to,

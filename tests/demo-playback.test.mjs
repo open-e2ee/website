@@ -16,7 +16,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { DEFAULT_DWELL_MS, STEP_DWELL_MS, createPlayback } from '../src/lib/demo/playback.ts';
+import {
+  DEFAULT_DWELL_MS,
+  PREKEY_FETCH_MS,
+  STEP_DWELL_MS,
+  createPlayback,
+} from '../src/lib/demo/playback.ts';
 
 /** One send's worth of cues, in the shape `trace.cues()` produces. */
 const REEL = [
@@ -157,6 +162,23 @@ test('the delivery steps show no wait that the product does not have', () => {
   assert.ok(
     total <= CEILING_MS,
     `the delivery steps hold for ${total} ms in total, above the ${CEILING_MS} ms ceiling`,
+  );
+});
+
+test('the prekey fetch shows no wait that the product does not have', () => {
+  /* The spent key's flight stands for one request to the relay and its
+     answer, so a reader takes its time as the speed of the fetch. No
+     measurement isolates the fetch, so it is held under the delivery's own
+     typed ceiling: one request through the relay is not drawn slower than a
+     whole message through it. The step that carries the flight keeps its
+     reading dwell, which is the time to read what the session did. */
+  const CEILING_MS = 110;
+
+  assert.equal(typeof PREKEY_FETCH_MS, 'number', 'playback.ts exports no prekey fetch time');
+  assert.ok(PREKEY_FETCH_MS > 0, `the prekey fetch is drawn for ${PREKEY_FETCH_MS} ms, so it is not drawn`);
+  assert.ok(
+    PREKEY_FETCH_MS <= CEILING_MS,
+    `the prekey fetch is drawn for ${PREKEY_FETCH_MS} ms, above the ${CEILING_MS} ms ceiling`,
   );
 });
 
