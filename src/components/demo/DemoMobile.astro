@@ -425,8 +425,8 @@ const LOCKS = [
 
   /* How much of a crossing frame's dwell the envelope spends moving — the
      console's own flight clock, share and cap alike (`FLIGHT_SHARE`,
-     `FLIGHT_CAP_MS` in `DemoConsole.astro`): the message frames carry the
-     console's dwells, so a crossing here moves at the wide scene's pace. */
+     `FLIGHT_CAP_MS` in `DemoConsole.astro`), so a crossing here takes the
+     same share of its frame's dwell as a crossing in the wide scene. */
   const FLIGHT_SHARE = 0.75;
   const FLIGHT_CAP_MS = 1600;
 

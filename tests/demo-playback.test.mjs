@@ -135,6 +135,31 @@ test('holds the last cue for as long as any other', () => {
   assert.equal(delays.at(-1), STEP_DWELL_MS.opened);
 });
 
+test('the delivery steps show no wait that the product does not have', () => {
+  /* These three steps stand for the network: the envelope goes up to the
+     relay, the relay stores it, and the relay hands it to the far device. A
+     reader takes their dwell as the speed of delivery, so their sum stays
+     below the measured end-to-end time of a hosted one-to-one message to a
+     connected peer. The ceiling is typed here and not read from the table, so
+     a slower table cannot pass by moving the ceiling with it. The explanation
+     steps (sealing and opening) keep reading dwells and are not part of this
+     sum. */
+  const DELIVERY = ['in-transit', 'stored-at-signal-relay', 'delivered'];
+  const CEILING_MS = 110;
+
+  for (const step of DELIVERY) {
+    assert.ok(
+      Object.hasOwn(STEP_DWELL_MS, step),
+      `"${step}" has no entry, so it takes the default dwell of ${DEFAULT_DWELL_MS} ms`,
+    );
+  }
+  const total = DELIVERY.reduce((sum, step) => sum + STEP_DWELL_MS[step], 0);
+  assert.ok(
+    total <= CEILING_MS,
+    `the delivery steps hold for ${total} ms in total, above the ${CEILING_MS} ms ceiling`,
+  );
+});
+
 test('picks up cues that arrive after the reel has run dry', () => {
   const clock = fakeClock();
   const shown = [];

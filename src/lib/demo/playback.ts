@@ -78,7 +78,11 @@ export type DwellTable = Readonly<Record<string, number>>;
  * something for one and seven tenths of them.
  *
  * So the rule that replaces the old one: **size a dwell to the change it holds,
- * and let flight take the rest of it.** `DemoConsole.astro` derives each
+ * and let flight take the rest of it.** One exception: a step that stands for
+ * the network is held for no longer than the network takes, because a reader
+ * reads its dwell as the product's speed (see the delivery steps below). That
+ * bound is still a choice typed into this table, never a figure read from a
+ * recording, so the two clocks stay apart. `DemoConsole.astro` derives each
  * journey's flight time from the dwell of the step it belongs to, which keeps
  * the envelope moving for most of the step rather than arriving early and
  * waiting.
@@ -117,9 +121,20 @@ export const STEP_DWELL_MS: DwellTable = {
      near 1.7 flights. Sized so that finishes inside the dwell rather than
      being cut off by the tile leaving for the wire. */
   encrypted: 3200,
-  'in-transit': 2200,
-  'stored-at-signal-relay': 1800,
-  delivered: 1400,
+  /* The three delivery steps: up the sender's wire, into the far device's
+     mailbox, and down the far device's wire. These are the network, and a
+     reader takes their dwell as the speed of delivery, so they are held at
+     the speed of delivery and not at a reading pace. Together they stay below
+     the measured end-to-end time of a hosted one-to-one message to a connected
+     peer — the relay sends the frame to the socket as soon as it stores the
+     row, so a mailbox hold of any length would draw a wait that the product
+     does not have. The envelope still rides both wires, on the same flight
+     share as every other step, and `demo-playback.test.mjs` holds the sum
+     under a ceiling of its own. The log keeps a line for each step, so the
+     text about the relay's part stays on the page after the frames pass. */
+  'in-transit': 40,
+  'stored-at-signal-relay': 20,
+  delivered: 40,
   /* The longest of the message steps, and it holds a whole sequence: the
      unlock keys fly to the tile, their landing turns the keyholes back and
      opens the payload, the plaintext is readable for a beat, and only then
