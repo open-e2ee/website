@@ -84,7 +84,11 @@ export type MobileFrame =
       readonly ratchet: 'double' | 'triple';
       /** The prekey the agreement consumed: one key leaves the responder's
           published bundle for the initiator's ratchet. */
-      readonly spend?: { readonly from: MobileSide; readonly to: MobileSide };
+      readonly spend?: {
+        readonly from: MobileSide;
+        readonly to: MobileSide;
+        readonly publicKeys?: number;
+      };
       readonly caption: string;
     }
   /** A sentence, on its author's own screen — and the sealing: the two
@@ -307,10 +311,15 @@ export function buildMobileReel(
          recipient's bundle for the initiator's ratchet. */
       const initiator = side(event.from);
       const responder = side(event.to);
+      const peer = detail.peer as { side?: unknown; publicKeys?: unknown } | undefined;
+      const publicKeys =
+        peer && peer.side === responder && typeof peer.publicKeys === 'number'
+          ? peer.publicKeys
+          : undefined;
       frames.push({
         kind: 'session',
         ratchet,
-        ...(initiator && responder ? { spend: { from: responder, to: initiator } } : {}),
+        ...(initiator && responder ? { spend: { from: responder, to: initiator, publicKeys } } : {}),
         caption: `PQXDH spends a prekey — the ${ratchet} ratchet runs on both devices.`,
       });
     }

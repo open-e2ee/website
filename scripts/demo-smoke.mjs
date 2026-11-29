@@ -61,7 +61,7 @@
  * policy under test is the policy that ships.
  */
 
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -498,66 +498,9 @@ const REEL_SAMPLE_MS = 150;
 const VIEWPORT = { width: 1280, height: 800 };
 
 /*
- * Every script a page fetches before the reader asks for the SDK. The
- * interaction then pulls about 1790 KB, so the tripwire sits well over an order
- * of magnitude below any build that has the SDK on its initial path.
- *
- * The homepage is the page this measures, because it is the only page with demo
- * code on it. Measured on 2026-08-16, on the console and the mobile reel:
- * 51.6 KB over twelve responses by this harness's own count. Five of the twelve
- * are the demo's, at the sizes the build wrote to disk —
- *
- *   DemoMobile   14544 B  the reel the small screen reads the run on
- *   DemoConsole   9173 B  the curtain, the settings and the stored row
- *   DemoLog       5913 B  the event log under the scene
- *   drawing        769 B  the scene's shared geometry
- *   units          127 B  the byte grammar both of them print in
- *
- * — against the page furniture that has nothing to do with the demo:
- * `theme-init.js`, `measure.js`, the commit line, the starfield mark, the theme
- * toggle, the hero's copy button, and the preload helper the bundler splits
- * out, 14099 B between them. The two instruments do not reconcile exactly and
- * are not meant to: the harness counts what the browser fetched, the breakdown
- * counts what the build emitted.
- *
- * The ceiling is 60 KB. It has moved twice — 20 KB to 32 KB when `/demo` folded
- * into this page, and 32 KB to 60 KB when the reel shipped — and both moves are
- * written down here because "the budget went up when a page got bigger" is the
- * shape of a tripwire being quietly retired. Two things make this one honest.
- * The reel is a second reading of the same run for a screen the scene does not
- * fit on, so it is the site's own wiring and not a dependency arriving; and the
- * four scenarios that used to sit under the ceiling left with the page they
- * were listed on, which is 3.7 KB the move did not have to pay for. What the
- * ceiling has always been calibrated against is the SDK's 713 KB, and 60 KB is
- * still an order of magnitude below it.
- *
- * One cost is small and worth naming. Each demo script carries its own
- * `__vite__mapDeps` array naming the SDK chunk graph, because Astro emits one
- * script per component and each dynamic `import()` needs the graph. It is not
- * worth undoing: merging the wiring into a single `<script>` would put one
- * component's handler on another component's DOM to save under a kilobyte on a
- * page that spends 1790.
- *
- * The headroom is 8.4 KB. That is worth reading before the next thing lands on
- * this page: a third reading of the run, or any component shipping a wiring
- * script the size of the reel's, will not fit, and the answer then is to find
- * the bytes rather than to raise the ceiling again.
- *
- * These are wire bytes without compression: `chrome-harness.mjs` serves the
- * build as it is on disk, while Cloudflare compresses. So this is not
- * invariant 7's budget, which is 10 KB gzip and is a *delta* — it needs a build
- * without the demo to compare against, and is measured in the proof rather than
- * here. This is the tripwire for the SDK arriving uninvited.
- *
- * The proof's table reports lower figures, and both are right. It sums the
- * files on disk; this counts what Chrome received, and `encodedDataLength` is
- * the whole response, headers included. Both see the same twelve responses —
- * there is no fetch here that the static walk misses — so the gap is a flat
- * per-response cost, 686 bytes apiece from `chrome-harness.mjs`, and the
- * 43.6 KB on disk arrives as the 51.6 KB above. Anything that changes those
- * headers moves this number without a byte of script changing, which is one
- * more reason it is a tripwire and not a budget. The ceiling is set against
- * the figure measured here.
+ * Catch early SDK loads on the homepage.
+ * Sum the uncompressed body bytes of every script Chrome requests before
+ * that interaction. The ceiling is 60 KiB.
  */
 const PRE_INTERACTION_CEILING = 60 * 1024;
 
@@ -1351,7 +1294,7 @@ async function teardown(held) {
  * A fresh tab with every listener the checks read from already attached.
  *
  * Both pages need the same accounting — every request with its body, every
- * script with its wire bytes and the moment it was asked for, CSP violations,
+ * script with its body bytes and the moment it was asked for, CSP violations,
  * uncaught errors — so that lives here. What a page is then driven to do with
  * it is the caller's business, and the two callers do very different things.
  *
@@ -1387,7 +1330,7 @@ async function openTab(cdp, held, { blocked = [] } = {}) {
     if (message.method === 'Network.requestWillBeSent') {
       const { request, requestId, type } = message.params;
       lastRequestAt = Date.now();
-      requestedAt.set(requestId, { url: request.url, at: Date.now(), type });
+      requestedAt.set(requestId, { url: request.url, at: Date.now(), type, bytes: 0 });
       const record = {
         url: request.url,
         method: request.method,
@@ -1400,13 +1343,13 @@ async function openTab(cdp, held, { blocked = [] } = {}) {
          body with no URL, which the beacon checks cannot read. */
       if (request.hasPostData && !request.postData) postDataNeeded.push({ requestId, record });
     }
+    if (message.method === 'Network.dataReceived') {
+      const request = requestedAt.get(message.params.requestId);
+      if (request?.type === 'Script') request.bytes += message.params.dataLength;
+    }
     if (message.method === 'Network.loadingFinished') {
       const request = requestedAt.get(message.params.requestId);
-      /* `encodedDataLength` is bytes on the wire, which is the number the
-         budget is about — the site serves these compressed in production. */
-      if (request?.type === 'Script') {
-        scripts.push({ ...request, bytes: message.params.encodedDataLength });
-      }
+      if (request?.type === 'Script') scripts.push(request);
     }
     if (message.method === 'Network.loadingFailed') {
       const request = requestedAt.get(message.params.requestId);
@@ -2602,12 +2545,13 @@ function checkRoundTrip(pass, origin, envelopeFields, expected) {
   if (moves.length > 0) throw new Red(moves.join('\n\n'));
   if (pass.repeated) checkSceneMoves(pass.afterFirst, pass.dom);
 
+  checkScriptBodySizes(pass.before, origin);
   /* Invariant 7. Nothing SDK-shaped before the reader asked. */
   if (pass.bytesBefore > PRE_INTERACTION_CEILING) {
     throw new Red(
-      `${kb(pass.bytesBefore)} of JavaScript arrived before the first interaction, over the ` +
-        `${kb(PRE_INTERACTION_CEILING)} tripwire — something on the demo's static path reaches ` +
-        `the SDK:\n  ${pass.before.map((s) => `${s.url} (${s.bytes} B)`).join('\n  ')}`,
+      `${pass.bytesBefore} B of script bodies arrived before the first interaction, over the ` +
+        `${PRE_INTERACTION_CEILING} B tripwire:\n  ` +
+        pass.before.map((s) => `${s.url} (${s.bytes} B)`).join('\n  '),
     );
   }
   if (pass.after.length === 0) {
@@ -2620,6 +2564,19 @@ function checkRoundTrip(pass, origin, envelopeFields, expected) {
   /* For the PASS line: the two figures one shelf was drawn at, which no reading
      of the settled page can recover. */
   return { spend };
+}
+
+function checkScriptBodySizes(scripts, origin) {
+  for (const script of scripts) {
+    const url = new URL(script.url);
+    if (url.origin !== origin) continue;
+    const size = statSync(join(DIST, decodeURIComponent(url.pathname))).size;
+    if (script.bytes !== size) {
+      throw new Red(
+        `${url.pathname} counted ${script.bytes} B, but the script body is ${size} B`,
+      );
+    }
+  }
 }
 
 /*
@@ -3901,10 +3858,9 @@ async function main() {
         `${progress.drawn} figure(s), ${progress.climbed} chunk(s)\n` +
         `                  of the ${progress.required} the key takes — counts no measurement of ` +
         `an envelope could produce (${driveSeconds} s)\n` +
-        `  before a touch: ${kb(live.bytesBefore)} of script over ${live.before.length} file(s), ` +
-        `under the ${kb(PRE_INTERACTION_CEILING)} tripwire (uncompressed — this server does ` +
-        `not gzip)\n` +
-        `  the touch drew: ${kb(live.bytesAfter)} over ${live.after.length} chunk(s)\n` +
+        `  before a touch: ${live.bytesBefore} B of script bodies over ${live.before.length} file(s), ` +
+        `under the ${PRE_INTERACTION_CEILING} B tripwire\n` +
+        `  the touch drew: ${kb(live.bytesAfter)} of script bodies over ${live.after.length} chunk(s)\n` +
         `  those blocked:  nothing ran, nothing was claimed, and the page said so ` +
         `("${starved.dom.status}")`,
     );

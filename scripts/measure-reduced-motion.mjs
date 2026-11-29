@@ -58,6 +58,7 @@ const FIGURE = '[data-demo-mobile]';
 const START = '[data-mobile-start]';
 const CURTAIN = '[data-mobile-curtain]';
 const CAPTION = '[data-mobile-caption]';
+const SESSION_CAPTION = 'PQXDH spends a prekey';
 
 /*
  * How long the reel gets to open, and how long it is then watched.
@@ -119,8 +120,15 @@ const RECORDER = `(() => {
     new MutationObserver(() => {
       if (curtain.hidden && state.openedAt === null) state.openedAt = performance.now();
     }).observe(curtain, { attributeFilter: ['hidden'], attributes: true });
+    const shelves = ['a', 'b'].map((side) =>
+      document.querySelector('[data-mobile-bundle-count="' + side + '"]'),
+    );
     new MutationObserver(() => {
-      state.captions.push({ at: performance.now(), text: caption.textContent });
+      state.captions.push({
+        at: performance.now(),
+        text: caption.textContent,
+        counts: shelves.map((shelf) => shelf?.getClientRects().length ? Number(shelf.innerText) : null),
+      });
     }).observe(caption, { characterData: true, childList: true, subtree: true });
   });
 })()`;
@@ -305,10 +313,12 @@ async function reelUnderReducedMotion(cdp, held, origin) {
     sessionId,
     `(() => {
        const state = window.__oeReducedMotion;
-       return state.captions.filter((frame) => frame.at >= state.openedAt).length >= ${FRAMES_WATCHED};
+       return state.captions.some((frame) =>
+         frame.at >= state.openedAt && frame.text.startsWith(${JSON.stringify(SESSION_CAPTION)}),
+       );
      })()`,
     WATCH_BUDGET_MS,
-    `the reel wrote fewer than ${FRAMES_WATCHED} captions after its curtain lifted`,
+    'the reel did not show the session frame',
   );
   return evaluate(cdp, sessionId, 'window.__oeReducedMotion');
 }
@@ -361,6 +371,20 @@ async function main() {
     }
 
     const frames = state.captions.filter((frame) => frame.at >= state.openedAt);
+    if (frames.length < FRAMES_WATCHED) {
+      throw new Red(`the reel showed fewer than ${FRAMES_WATCHED} captions by the session frame`);
+    }
+    const session = frames.findIndex((frame) => frame.text.startsWith(SESSION_CAPTION));
+    const published = frames[session - 1]?.counts ?? [];
+    const spentCounts = frames[session].counts;
+    // The first sender is A. Fetching B's bundle spends one EC and one KEM prekey.
+    const [a, b] = published;
+    if (!(a > 0 && b > 2 && spentCounts[0] === a && spentCounts[1] === b - 2)) {
+      throw new Red(
+        `prekey shelves read ${published.join(' / ')} at publish and ` +
+          `${spentCounts.join(' / ')} at session. Only B's shelf must lose two prekeys.`,
+      );
+    }
     const watched = frames.slice(0, FRAMES_WATCHED);
     const spent = watched[watched.length - 1].at - watched[0].at;
     if (spent < DWELL_FLOOR_MS) {
@@ -377,7 +401,9 @@ async function main() {
       `reduced motion: PASS — reduce zeroes ${collapsed.length} of ${declared.length} custom ` +
         `properties (${collapsed.map((token) => token.name).join(', ')}), the page's scripts read ` +
         `${new Set(state.reads).size} custom properties and none of the zeroed ones, and the reel ` +
-        `held ${watched.length} frames across ${Math.round(spent)} ms.`,
+        `held ${watched.length} frames across ${Math.round(spent)} ms. ` +
+        `Prekey shelves read ${published.join(' / ')} at publish and ` +
+        `${spentCounts.join(' / ')} at session.`,
     );
   } finally {
     for (const targetId of held.targets) {
