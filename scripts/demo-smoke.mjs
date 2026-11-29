@@ -498,9 +498,11 @@ const REEL_SAMPLE_MS = 150;
 const VIEWPORT = { width: 1280, height: 800 };
 
 /*
- * Catch early SDK loads on the homepage.
- * Sum the uncompressed body bytes of every script Chrome requests before
- * that interaction. The ceiling is 60 KiB.
+ * The tripwire for an SDK load before the reader asks for the SDK. It sums
+ * the uncompressed body bytes of each script that Chrome requests on the
+ * homepage before the first interaction. Response headers do not count.
+ * The ceiling is 60 KiB, and the SDK is more than ten times that size. If a
+ * change does not fit, remove bytes. Do not raise the ceiling.
  */
 const PRE_INTERACTION_CEILING = 60 * 1024;
 
