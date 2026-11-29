@@ -1347,7 +1347,11 @@ const LOCKS = [
             if (frame.ratchet === 'double') feeders[side].pq.dataset.engaged = 'false';
             else delete feeders[side].pq.dataset.engaged;
           }
-          if (frame.spend) spendPrekey(frame.spend);
+          if (frame.spend) {
+            const { from, publicKeys } = frame.spend;
+            if (publicKeys !== undefined) bundleCounts[from].textContent = String(publicKeys);
+            spendPrekey(frame.spend);
+          }
           break;
         case 'sent': {
           /* The bubble first, dim: the message as typed, on its own screen —
