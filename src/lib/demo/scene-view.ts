@@ -42,6 +42,9 @@ import { endsMorph, freezeAndRelease, releaseBox } from './box-morph.ts';
 /* One tooth per key's click under the pawl: the angle comes from the same
    module that draws the teeth, so the two cannot disagree. */
 import { DEGREES_PER_KEY } from './drawing.ts';
+/* The fetch's flight time is a presentation constant, and the pace has one
+   owner. A constant is not a clock: the stylesheet spends it. */
+import { PREKEY_FETCH_MS } from './playback.ts';
 import { humanBytes } from './units.ts';
 
 /** A device. The relay is not one, which is why it is not in this union. */
@@ -279,6 +282,20 @@ export const ENVELOPE_AT: Record<Step, 'sender' | 'signal-relay' | 'receiver' | 
  * still flying in).
  */
 const SEALED_AT = new Set<Step>(['in-transit', 'stored-at-signal-relay', 'delivered', 'opened']);
+
+/*
+ * How much of the delivery route a step has passed, for the trace that the
+ * scene draws behind the envelope (`traceRoute`): 1 is the sender's wire, 2
+ * adds the recipient's mailbox, and 3 adds the recipient's wire. `opened` keeps
+ * the whole route, because the trace must stay after the envelope arrives.
+ * Each step not in this table clears it.
+ */
+const ROUTE_REACHED: Partial<Record<Step, 1 | 2 | 3>> = {
+  'in-transit': 1,
+  'stored-at-signal-relay': 2,
+  delivered: 3,
+  opened: 3,
+};
 
 /*
  * The steps that tell one device's registration story. Each device registers
@@ -721,8 +738,7 @@ export function mountScene(root: HTMLElement, names: SceneNames): SceneView {
 
   /** Light the bundle shelf traffic is touching, and only that one — the
       wire's own rule, worn by the bay: a publish fills the publisher's shelf,
-      a spend takes from the responder's, and every other cue rests both it
-      owns, on the wire's own `scope`. `holding` is a different fact — a
+      and every other cue rests both it owns, on the wire's own `scope`. `holding` is a different fact — a
       shelf with keys on it holds them for the whole run — so busyness gets
       its own attribute rather than a second meaning. */
   function setBundleTraffic(side: Side | null, scope: readonly Side[] = SIDES): void {
@@ -1076,6 +1092,47 @@ export function mountScene(root: HTMLElement, names: SceneNames): SceneView {
   }
 
   /**
+   * Draw the route the envelope took through the relay, so the reader can see
+   * it after the envelope has gone by.
+   *
+   * Delivery plays at the product's own pace (`STEP_DWELL_MS`), and at that
+   * pace the tile is at each stop for a frame or two: the move itself is too
+   * quick to follow. So each part it passes keeps a trace: the sender's wire,
+   * the mailbox that stored it, and the recipient's wire. The envelope does
+   * not wait. The trace tells the reader where it went. The stylesheet draws
+   * the trace and fades it (`data-route`). A delay is not a duration, so under
+   * reduced motion the trace stays still for the same time and then goes out
+   * in one frame. This module keeps no clock.
+   *
+   * Written on each cue from how far the message has got, so a reader who
+   * steps ahead still finds the whole route. Each cue outside the delivery
+   * clears it, and the next message draws its own.
+   *
+   * The prekey fetch is the other network move, and it gets the same trace:
+   * the key flies at the network's speed (`PREKEY_FETCH_MS`), and the
+   * responder's shelf and the initiator's wire keep the route while the
+   * session step is read. The trace is not traffic
+   * (`setLinkTraffic`) and it is not a row in custody (`holdMailbox`). It has
+   * its own attribute, so the stored step still lights only the mailbox and a
+   * traced mailbox still reads empty.
+   */
+  function traceRoute(
+    cue: SceneCue | null,
+    spend: { readonly from: Side; readonly to: Side } | null,
+  ): void {
+    const reached = cue === null ? 0 : (ROUTE_REACHED[cue.step] ?? 0);
+    const from = cue !== null && reached > 0 ? senderOf(cue) : null;
+    const to = cue !== null && reached > 0 ? recipientOf(cue) : null;
+    for (const side of SIDES) {
+      link(side).dataset.route = String(
+        (side === from && reached >= 1) || (side === to && reached >= 3) || side === spend?.to,
+      );
+      slot('mailbox', side).dataset.route = String(side === to && reached >= 2);
+      slot('bundles', side).dataset.route = String(side === spend?.from);
+    }
+  }
+
+  /**
    * Draw how far one device has got through making its keys, on the store's own
    * row.
    *
@@ -1207,6 +1264,9 @@ export function mountScene(root: HTMLElement, names: SceneNames): SceneView {
       wirePath(shelfMeter[journey.from].anchor, wheel(journey.to), journey.to),
     );
     spentKey.dataset.landSide = journey.to;
+    /* The flight's time, for the stylesheet to spend: the fetch is one
+       request through the relay, so it does not take the step's dwell. */
+    spentKey.style.setProperty('--demo-fetch-ms', `${PREKEY_FETCH_MS}ms`);
     void spentKey.offsetWidth;
     spentKey.dataset.flying = 'true';
     spentKey.style.setProperty('offset-distance', '100%');
@@ -1486,25 +1546,26 @@ export function mountScene(root: HTMLElement, names: SceneNames): SceneView {
 
       /* Which wire is carrying this cue's material, and which way it is
          going. A registration is the connection's own first crossing; then
-         two pushes and two pulls: a publish pushes the burst up the
-         publisher's own link, agreeing a session pulls the far bundle down
-         the initiator's, sending pushes the envelope up the sender's, and
-         delivery pulls it down the recipient's. `stored-at-signal-relay` lights
-         nothing on purpose — the message is at rest, and a wire lit while
-         nothing moves would say the network is busier than it is. `spend.to`
-         is the initiator, the device that fetched. */
+         a publish pushes the burst up the publisher's own link, sending
+         pushes the envelope up the sender's, and delivery pulls it down the
+         recipient's. `stored-at-signal-relay` lights nothing on purpose — the
+         message is at rest, and a wire lit while nothing moves would say the
+         network is busier than it is. Agreeing a session lights no wire
+         either: the fetch is over in `PREKEY_FETCH_MS`, and a wire lit for
+         the step's reading dwell would draw a fetch that takes that long. The
+         route trace (`traceRoute`) marks the wire it used. */
       if (publisher) setLinkTraffic(publisher, 'to-signal-relay', scope);
       else if (registering) setLinkTraffic(registering, 'to-signal-relay', scope);
-      else if (spend) setLinkTraffic(spend.to, 'to-device', scope);
       else if (cue.step === 'in-transit') setLinkTraffic(senderOf(cue), 'to-signal-relay', scope);
       else if (cue.step === 'delivered') setLinkTraffic(recipientOf(cue), 'to-device', scope);
       else setLinkTraffic(null, undefined, scope);
 
-      /* The shelf lights when its prekeys are touched: a publish fills the
-         publisher's, a session-agreement spends from the responder's
-         (`spend.from` — the device whose bundle was fetched). Every other
-         cue rests the shelves it owns. */
-      setBundleTraffic(publisher ?? spend?.from ?? null, scope);
+      /* The shelf lights while a publish fills it. A session agreement
+         takes one key off the responder's shelf in one fast move, so that
+         shelf is not lit for the step: the falling count and the route
+         trace say which shelf the key came off. Every other cue rests the
+         shelves it owns. */
+      setBundleTraffic(publisher ?? null, scope);
 
       /* And the device's own store, while the generation cues are filling
          it. `lane` is the generating device — these are registration steps,
@@ -1526,6 +1587,9 @@ export function mountScene(root: HTMLElement, names: SceneNames): SceneView {
          the row *for* the far device, so a row appearing over the sender's own
          mailbox would draw the message going nowhere. */
       holdMailbox(cue.step === 'stored-at-signal-relay' ? recipientOf(cue) : null);
+      /* A registration lane's cue leaves the route alone: the other lane may
+         be partway through a message. */
+      if (lane === null) traceRoute(cue, spend);
 
       const place = ENVELOPE_AT[cue.step];
       if (place === null) {
@@ -1659,6 +1723,7 @@ export function mountScene(root: HTMLElement, names: SceneNames): SceneView {
       setBundleTraffic(null);
       setKeyTraffic(null);
       holdMailbox(null);
+      traceRoute(null, null);
       /* Scales first: a run that has been thrown away has held nothing, and a
          high-water mark left standing would draw the next run's first count as
          a fraction of the old run's most. */

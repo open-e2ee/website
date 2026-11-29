@@ -1118,6 +1118,74 @@ const WATCH_KEYGEN = `(() => {
 const PUBLISH_STEP = 'bundles-published';
 const ESTABLISH_STEP = 'session-established';
 
+/*
+ * Watch the two network moves that play at the product's own speed, and record
+ * what each one left on the scene.
+ *
+ * The prekey fetch and the delivery are each one request through the relay, so
+ * each is drawn as a fast move with a trace behind it (`data-route`), and not as
+ * a wire or a shelf that stays lit for a reading dwell. A lit wire held for the
+ * whole step is a wait that the product does not have. A move with no trace is
+ * a flicker that the reader cannot follow. So two readings are taken, each at
+ * the start of its step:
+ *
+ * - On the step that agrees the session: the spent key's flight time, read off
+ *   its computed transition, and the state of each wire and each prekey shelf.
+ * - On the step that opens the envelope: the state of each wire and each
+ *   mailbox, after the delivery has passed through them.
+ *
+ * Each reading is taken inside the observer that the step's write fires, for
+ * `WATCH_STORED`'s reason: a poll cannot catch a step of 20 ms. The computed
+ * style says what the reader sees. The attribute alone does not prove that the
+ * stylesheet draws it.
+ */
+const SCENE_SPENT_KEY = '[data-scene-spent-key]';
+const WATCH_ROUTE = `(() => {
+  const scene = document.querySelector(${JSON.stringify(SCENE)});
+  if (!scene) return false;
+  if (window.__oeRouteWatch) return true;
+  const spent = scene.querySelector(${JSON.stringify(SCENE_SPENT_KEY)});
+  if (!spent) return false;
+  const seen = { fetch: null, opened: null };
+  window.__oeRouteWatch = seen;
+  const mark = (selector) => {
+    const element = scene.querySelector(selector);
+    if (!element) return null;
+    const style = getComputedStyle(element);
+    return {
+      route: element.dataset.route ?? null,
+      active: element.dataset.active ?? null,
+      busy: element.dataset.busy ?? null,
+      holding: element.dataset.holding ?? null,
+      animation: style.animationName,
+      outline: style.outlineStyle,
+    };
+  };
+  const parts = () => ({
+    links: { a: mark(${JSON.stringify(SCENE_LINK('a'))}), b: mark(${JSON.stringify(SCENE_LINK('b'))}) },
+    mailboxes: {
+      a: mark(${JSON.stringify(SCENE_SLOT('mailbox', 'a'))}),
+      b: mark(${JSON.stringify(SCENE_SLOT('mailbox', 'b'))}),
+    },
+    bundles: {
+      a: mark(${JSON.stringify(SCENE_SLOT('bundles', 'a'))}),
+      b: mark(${JSON.stringify(SCENE_SLOT('bundles', 'b'))}),
+    },
+  });
+  new MutationObserver(() => {
+    const step = scene.dataset.sceneState ?? null;
+    if (step === ${JSON.stringify(ESTABLISH_STEP)} && !seen.fetch) {
+      seen.fetch = {
+        flying: spent.dataset.flying ?? null,
+        flight: getComputedStyle(spent).transitionDuration,
+        ...parts(),
+      };
+    }
+    if (step === ${JSON.stringify(SCENE_END_STATE)} && !seen.opened) seen.opened = parts();
+  }).observe(scene, { attributes: true, attributeFilter: ['data-scene-state'] });
+  return true;
+})()`;
+
 const WATCH_SHELVES = `(() => {
   const scene = document.querySelector(${JSON.stringify(SCENE)});
   if (!scene) return false;
@@ -1868,6 +1936,12 @@ async function visit(cdp, origin, held, { blocked = [], repeat = false, braid = 
           `stored row cannot be measured`,
       );
     }
+    if ((await evaluate(cdp, sessionId, WATCH_ROUTE, 'demo')) !== true) {
+      throw new Red(
+        `the scene has no spent key to watch (${SCENE_SPENT_KEY}), so the prekey fetch cannot ` +
+          `be measured`,
+      );
+    }
 
     /* And the braid's, on the same terms: the strip is written on a sealing step
        and cleared when the tile folds away, so it is watched from before the
@@ -1945,6 +2019,7 @@ async function visit(cdp, origin, held, { blocked = [], repeat = false, braid = 
     /* And what the watcher caught on the way here, which is the one reading in
        this file that describes a step the run has already left. */
     const stored = await evaluate(cdp, sessionId, 'window.__oeStoredWatch ?? null', 'demo');
+    const route = await evaluate(cdp, sessionId, 'window.__oeRouteWatch ?? null', 'demo');
 
     /* And what the other watcher caught before any of this: the two devices
        making their keys, which happened while the start control was still the
@@ -2092,6 +2167,7 @@ async function visit(cdp, origin, held, { blocked = [], repeat = false, braid = 
       afterStart,
       afterFirst,
       stored,
+      route,
       keygen,
       shelves,
       dom,
@@ -2512,6 +2588,18 @@ function checkRoundTrip(pass, origin, envelopeFields, expected) {
   const spend = checkPrekeySpend(pass);
   checkSignalProtocolRelayShelves(pass, spend);
   checkStoredMailbox(pass);
+  /* Both network moves are read, and both findings are reported together:
+     each is a separate defect, and one red must not hide the other. */
+  const moves = [];
+  for (const check of [checkPrekeyFetch, checkDeliveryRoute]) {
+    try {
+      check(pass);
+    } catch (error) {
+      if (!(error instanceof Red)) throw error;
+      moves.push(error.message);
+    }
+  }
+  if (moves.length > 0) throw new Red(moves.join('\n\n'));
   if (pass.repeated) checkSceneMoves(pass.afterFirst, pass.dom);
 
   /* Invariant 7. Nothing SDK-shaped before the reader asked. */
@@ -3160,6 +3248,142 @@ function checkStoredMailbox(pass) {
         `  measured ${rest.via}\n` +
         `  the other mailbox (${rest.mailboxes?.[other]?.label}) is at ` +
         `${JSON.stringify(rest.mailboxes?.[other]?.box)}`,
+    );
+  }
+}
+
+/*
+ * The longest a network move may be drawn for, in milliseconds. A typed
+ * literal, the same figure and for the same reason as `CEILING_MS` in
+ * `tests/demo-playback.test.mjs`: a ceiling read from the page would move with
+ * the page. The measured end-to-end time of a hosted one-to-one message to a
+ * connected peer is above it.
+ */
+const NETWORK_MOVE_CEILING_MS = 110;
+
+/* The name the route trace's animation has in `DemoScene.astro`. */
+const ROUTE_TRACE = 'demo-route-trace';
+
+/* A computed `transition-duration` in milliseconds: the first entry of the
+   list, in the unit the browser wrote it in. */
+const durationMs = (value) => {
+  const first = String(value ?? '').split(',')[0].trim();
+  const match = /^(-?[\d.]+)(ms|s)$/.exec(first);
+  if (!match) return null;
+  return Number(match[1]) * (match[2] === 's' ? 1000 : 1);
+};
+
+/* What is wrong with one part of the route, or null. A traced part carries
+   the attribute, and the stylesheet draws it: the trace's animation runs and
+   its outline is drawn. An untraced part carries neither. */
+const routeFault = (label, part, traced) => {
+  if (!part) return `${label} is not on the page`;
+  if (traced) {
+    if (part.route !== 'true') return `${label} carries no trace (data-route ${JSON.stringify(part.route)})`;
+    if (part.animation !== ROUTE_TRACE || part.outline !== 'solid') {
+      return (
+        `${label} carries the trace and the stylesheet does not draw it ` +
+        `(animation ${JSON.stringify(part.animation)}, outline ${JSON.stringify(part.outline)})`
+      );
+    }
+    return null;
+  }
+  return part.route === 'true' ? `${label} carries a trace, and nothing passed through it` : null;
+};
+
+/*
+ * The prekey fetch is one request to the relay and its answer, so it is drawn at
+ * the product's speed.
+ *
+ * The step that agrees the session holds for a reading dwell, because the
+ * session is the thing to explain: the key leaves the shelf, the shelf's count
+ * falls, and the initiator's train derives. The fetch is the network part of
+ * that step, and a key that takes most of the dwell to cross, or a wire that
+ * stays lit for all of it, draws a wait that the product does not have. So the
+ * key's flight is held under the ceiling, the wire and the shelf are not left
+ * lit for the step, and the trace says which wire and which shelf the key used.
+ */
+function checkPrekeyFetch(pass) {
+  const seen = pass.route?.fetch;
+  if (!seen) {
+    throw new Red(
+      `the run agreed a session and the route watcher never saw "${ESTABLISH_STEP}", so the ` +
+        `prekey fetch was not measured.\n  what was recorded: ${JSON.stringify(pass.route)}`,
+    );
+  }
+  const faults = [];
+  const flight = durationMs(seen.flight);
+  if (seen.flying !== 'true') {
+    faults.push(`the spent key is not flying on "${ESTABLISH_STEP}" (data-flying ${JSON.stringify(seen.flying)})`);
+  } else if (flight === null || flight > NETWORK_MOVE_CEILING_MS) {
+    faults.push(
+      `the spent key flies for ${JSON.stringify(seen.flight)}, above the ` +
+        `${NETWORK_MOVE_CEILING_MS} ms ceiling for one request through the relay`,
+    );
+  }
+  const wire = seen.links?.[INITIATOR];
+  const shelf = seen.bundles?.[RESPONDER];
+  if (wire?.active === 'true') {
+    faults.push(
+      `device ${INITIATOR.toUpperCase()}'s wire stays lit for the whole of "${ESTABLISH_STEP}", ` +
+        `which draws the fetch as taking the step's reading dwell`,
+    );
+  }
+  if (shelf?.busy === 'true') {
+    faults.push(
+      `device ${RESPONDER.toUpperCase()}'s prekey shelf stays busy for the whole of ` +
+        `"${ESTABLISH_STEP}", which draws the fetch as taking the step's reading dwell`,
+    );
+  }
+  for (const fault of [
+    routeFault(`device ${INITIATOR.toUpperCase()}'s wire`, wire, true),
+    routeFault(`device ${RESPONDER.toUpperCase()}'s prekey shelf`, shelf, true),
+    routeFault(`device ${RESPONDER.toUpperCase()}'s wire`, seen.links?.[RESPONDER], false),
+    routeFault(`device ${INITIATOR.toUpperCase()}'s prekey shelf`, seen.bundles?.[INITIATOR], false),
+  ]) {
+    if (fault) faults.push(fault);
+  }
+  if (faults.length > 0) {
+    throw new Red(
+      `the prekey fetch is not drawn as one fast move through the relay:\n  ` +
+        `${faults.join('\n  ')}\n  what was recorded: ${JSON.stringify(seen)}`,
+    );
+  }
+}
+
+/*
+ * The delivery is drawn at the product's speed, so it leaves a trace.
+ *
+ * Its three steps hold for 100 ms together, and at that pace the envelope is
+ * at each stop for a frame or two. The trace is what makes the three stops read
+ * as one move: when the envelope opens, the sender's wire, the recipient's
+ * mailbox and the recipient's wire still show the route it took. The first
+ * sentence goes from the initiator to the responder. The traced mailbox still
+ * holds nothing, because the relay has handed the row over.
+ */
+function checkDeliveryRoute(pass) {
+  const seen = pass.route?.opened;
+  if (!seen) {
+    throw new Red(
+      `the run opened a sentence and the route watcher never saw "${SCENE_END_STATE}", so the ` +
+        `delivery's route was not read.\n  what was recorded: ${JSON.stringify(pass.route)}`,
+    );
+  }
+  const sender = INITIATOR;
+  const recipient = RESPONDER;
+  const faults = [
+    routeFault(`the sender's wire (${sender.toUpperCase()})`, seen.links?.[sender], true),
+    routeFault(`the recipient's mailbox (${recipient.toUpperCase()})`, seen.mailboxes?.[recipient], true),
+    routeFault(`the recipient's wire (${recipient.toUpperCase()})`, seen.links?.[recipient], true),
+    routeFault(`the sender's mailbox (${sender.toUpperCase()})`, seen.mailboxes?.[sender], false),
+  ].filter(Boolean);
+  if (seen.mailboxes?.[recipient]?.holding === 'true') {
+    faults.push(`the recipient's mailbox still holds a row after the envelope was opened`);
+  }
+  if (faults.length > 0) {
+    throw new Red(
+      `the delivery is not drawn as one move through the relay:\n  ${faults.join('\n  ')}\n` +
+        `  what was recorded: ${JSON.stringify(seen)}`,
     );
   }
 }

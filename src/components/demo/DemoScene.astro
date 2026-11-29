@@ -1720,20 +1720,17 @@ const STEP_LIST = STEPS.join(' ');
    * cue and flown on the next.
    */
   .demo-spent-key[data-flying='true'] {
-    /* Not the shared flight clock but 1.75 of it — the reel's slowest
-       crossing, on purpose. This is the one moment a prekey is *used*:
-       material made in the opening, paid out of a shelf to a device that has
-       never spoken to it, and at the envelope's pace it read as just another
-       delivery. The factor is sized against the step's dwell in
-       `playback.ts`: 2.8s of crossing inside a 3.2s hold, leaving the
-       landing its beat to be absorbed into the wheel. And not the
-       travelers' `ease-out`, whose fast phase is the start: on this route
-       the start is the rack and the wire — the very stretch being slowed —
-       and ease-out spent the added time hovering over the phone instead.
-       `ease-in-out` leaves the shelf gently and settles into the wheel. The
-       glow is the burst's, for the burst's reason: light marks exactly the
-       material that is moving. */
-    transition: offset-distance calc(var(--demo-flight-ms, 700ms) * 1.75) ease-in-out;
+    /* Not the shared flight clock, which is a share of the step's reading
+       dwell. The flight is the fetch: one request to the relay and its
+       answer, so it takes `PREKEY_FETCH_MS` (`playback.ts`), which
+       `scene-view.ts` writes on the key. A key that crossed for most of the
+       dwell drew a fetch that takes seconds. The route trace
+       (`data-route`) keeps the shelf and the wire it used, and the step's
+       dwell gives the reader time to read the shelf's count and the
+       deriving train. `ease-in-out` leaves the shelf and settles into the
+       wheel. The glow is the burst's, for the burst's reason: light marks
+       exactly the material that is moving. */
+    transition: offset-distance var(--demo-fetch-ms) ease-in-out;
     filter: drop-shadow(0 0 1px var(--demo-traveler-halo))
       drop-shadow(0 0 1px var(--demo-traveler-halo)) drop-shadow(0 0 4px var(--demo-traveler-halo));
   }
@@ -1949,6 +1946,45 @@ const STEP_LIST = STEPS.join(' ');
     }
     to {
       transform: translateX(500%);
+    }
+  }
+
+  /*
+   * The route a delivered message took, drawn after the envelope has passed:
+   * the sender's wire, the mailbox that stored it, and the recipient's wire
+   * (`traceRoute` in `scene-view.ts`). Delivery plays at the product's own
+   * pace, and the tile is at each stop for only a frame or two. The trace is
+   * how the reader sees that it went through the relay. The prekey fetch is
+   * drawn the same way: the responder's shelf and the initiator's wire keep
+   * the route of the spent key, which also flies at the network's speed.
+   *
+   * A thin accent outline, and nothing more. It has no glow, no raised
+   * surface, and no sweep, so it does not read as traffic on a lit wire or as
+   * a row in the mailbox. An outline and not the border, because the border
+   * is what `data-active` and `data-holding` paint. The trace can share a
+   * frame with either state, and an animation would take that border from
+   * them.
+   *
+   * Held, then faded. The hold is a delay and the fade is a duration. Under
+   * reduced motion the blanket rule zeroes the duration and keeps the delay,
+   * so the trace stays still for the hold and goes out in one frame. The trace
+   * fades before the step that holds it ends, so that step is what the
+   * reader looks at last. It delays nothing: the envelope or the key that
+   * it traces has already arrived.
+   */
+  .demo-signal-relay-link[data-route='true'],
+  .demo-signal-relay-slot[data-route='true'] {
+    outline: 1.5px solid transparent;
+    outline-offset: -1.5px;
+    animation: demo-route-trace 600ms ease-in 1200ms both;
+  }
+
+  @keyframes demo-route-trace {
+    from {
+      outline-color: color-mix(in srgb, var(--oe-accent) 70%, transparent);
+    }
+    to {
+      outline-color: transparent;
     }
   }
 
