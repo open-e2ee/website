@@ -229,6 +229,64 @@ test("--base rejects a new entry for a name that base does not hold", (t) => {
   ]);
 });
 
+// Returns a repository on a change branch whose main allowlist holds one
+// entry for a page name in a link, and whose change adds the given files.
+function frozenPageName(t, change) {
+  const root = repository(t, {
+    ...clean,
+    "docs/index.md": `See [the page](./${W}-setup).\n`,
+    [allowlist]: `NM1.2 docs/index.md ${W}-setup\n`,
+  });
+  git(root, "checkout", "--quiet", "-b", "change");
+  write(root, change);
+  return root;
+}
+
+test("--base accepts a new file name entry when base holds the name before its first period under the same owner", (t) => {
+  const root = frozenPageName(t, {
+    [`docs/build/${W}-setup.mdx`]: "Fixture.\n",
+    [allowlist]: `NM1.2 docs/index.md ${W}-setup\nNM1.2 docs/build/ ${W}-setup.mdx\n`,
+  });
+  const result = guard(root, ["--base", "main"]);
+  assert.equal(result.status, 0, result.lines.join("\n"));
+});
+
+test("--base rejects a new file name entry when base holds the name before its first period under a different owner", (t) => {
+  const root = frozenPageName(t, {
+    [`docs/build/${W}-setup.mdx`]: "Fixture.\n",
+    [allowlist]: `NM1.2 docs/index.md ${W}-setup\nNM7.3 docs/build/ ${W}-setup.mdx\n`,
+  });
+  const result = guard(root, ["--base", "main"]);
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.lines.slice(0, -1), [
+    `docs/build/: ${W}-setup.mdx (allowlist line ${allowlist}:2 is not on base main and ${W}-setup is owned by NM1.2 there)`,
+  ]);
+});
+
+test("--base rejects a new file name entry when base does not hold the name before its first period", (t) => {
+  const root = frozenPageName(t, {
+    [`docs/build/${W}-other.mdx`]: "Fixture.\n",
+    [allowlist]: `NM1.2 docs/index.md ${W}-setup\nNM1.2 docs/build/ ${W}-other.mdx\n`,
+  });
+  const result = guard(root, ["--base", "main"]);
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.lines.slice(0, -1), [
+    `docs/build/: ${W}-other.mdx (allowlist line ${allowlist}:2 is not on base main and ${W}-other.mdx has no base entry)`,
+  ]);
+});
+
+test("--base looks up the name before the first period only for a file or directory name entry", (t) => {
+  const root = frozenPageName(t, {
+    [allowlist]: `NM1.2 docs/index.md ${W}-setup\nNM1.2 docs/index.md ${W}-setup.mdx\n`,
+  });
+  const result = guard(root, ["--base", "main"]);
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.lines.slice(0, -1), [
+    `docs/index.md: ${W}-setup.mdx (allowlist line ${allowlist}:2 has no hit)`,
+    `docs/index.md: ${W}-setup.mdx (allowlist line ${allowlist}:2 is not on base main and ${W}-setup.mdx has no base entry)`,
+  ]);
+});
+
 test("--base rejects a new ignore directive", (t) => {
   const root = frozenName(t);
   write(root, {

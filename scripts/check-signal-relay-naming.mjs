@@ -60,7 +60,9 @@
 // line. An NM-FD25 entry that is not a role name. With a base ref, a
 // directive that the allowlist at the base ref does not hold, or a new entry
 // whose identifier the base allowlist does not hold under the same owner. A
-// new NM-FD25 entry passes the base check, because the ruling keeps it.
+// new NM-FD25 entry passes the base check, because the ruling keeps it. A
+// new file or directory name entry also passes when the base holds the name
+// before its first period under the same owner.
 // Entries compare by path and identifier, so a pull request can change the
 // owner of an entry. A new entry can repeat a frozen name in a new path
 // until its owner task renames it, so the set of owner and identifier names
@@ -609,6 +611,18 @@ function baseAllowlist(root, base, allowlistPath) {
   return { keys: new Set(parsed.lines.map((line) => line.key)), owners };
 }
 
+// Returns the name that the base check looks up for an allowlist entry. A
+// file or directory name entry that the base does not hold gives the name
+// before its first period, because a file name repeats that name in links
+// and imports.
+function baseName(line, held) {
+  if (held.owners.has(line.identifier) || !line.path.endsWith("/")) {
+    return line.identifier;
+  }
+  const period = line.identifier.indexOf(".");
+  return period > 0 ? line.identifier.slice(0, period) : line.identifier;
+}
+
 // Returns why an allowlist line that the base does not hold fails, or null
 // when it is a role-name entry or an entry that repeats a base name under the
 // same owner.
@@ -616,12 +630,13 @@ function newLineReason(line, base, held) {
   const reason = `allowlist line ${line.where} is not on base ${base}`;
   if (line.identifier === undefined) return reason;
   if (isRoleEntry(line)) return null;
-  const owners = held.owners.get(line.identifier);
+  const name = baseName(line, held);
+  const owners = held.owners.get(name);
   if (owners === undefined) {
     return `${reason} and ${line.identifier} has no base entry`;
   }
   if (owners.has(line.owner)) return null;
-  return `${reason} and ${line.identifier} is owned by ${[...owners].sort().join(", ")} there`;
+  return `${reason} and ${name} is owned by ${[...owners].sort().join(", ")} there`;
 }
 
 function run(options) {
