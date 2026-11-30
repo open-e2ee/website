@@ -378,6 +378,23 @@ test("skipped paths and ignore lines hold no hits", (t) => {
   ]);
 });
 
+test("a directory named build gets the scan unless .gitignore lists it", (t) => {
+  const root = repository(t, {
+    ...clean,
+    "content/docs/build/page.mdx": `${W}Url\n`,
+  });
+  assert.deepEqual(guard(root).lines.slice(0, -1), [
+    `content/docs/build/page.mdx: ${W}Url (not in the allowlist)`,
+  ]);
+  write(root, {
+    ".gitignore": "/build/\n",
+    "build/index.js": `export const ${W}Url = 1;\n`,
+    [allowlist]: `NM1.1 content/docs/build/page.mdx ${W}Url\n`,
+  });
+  const result = guard(root);
+  assert.equal(result.status, 0, result.lines.join("\n"));
+});
+
 test("ignore globs follow their documented anchoring", (t) => {
   const files = {
     "a/generated/x.ts": `export const ${W}Url = 1;\n`,

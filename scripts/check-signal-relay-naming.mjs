@@ -40,10 +40,11 @@
 // character. A path holds %XX for a space, a tab, or %.
 //
 // The script always skips the allowlist, lockfiles, binary files, and the
-// directories node_modules, .git, .worktrees, dist, build, coverage, and
-// vendor. It scans the files that `git ls-files --cached --others
-// --exclude-standard` lists, so the scan follows .gitignore and also reads a
-// new file before its first commit.
+// directories node_modules, .git, .worktrees, dist, coverage, and vendor. It
+// scans the files that `git ls-files --cached --others --exclude-standard`
+// lists, so the scan follows .gitignore and also reads a new file before its
+// first commit. A directory named build gets the scan: .gitignore keeps build
+// output out, and a tracked build directory holds source.
 //
 // Role names. The founder ruling sdk-role-names-20261109 (NM-FD25) gives a
 // member, method, or option key of an object that the Signal Protocol SDK owns
@@ -114,7 +115,6 @@ const SKIPPED_DIRECTORIES = new Set([
   ".git",
   ".worktrees",
   "dist",
-  "build",
   "coverage",
   "vendor",
 ]);
