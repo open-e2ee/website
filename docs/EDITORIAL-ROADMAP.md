@@ -57,7 +57,7 @@ be the argument that sends people to it.
 
 - **Target query:** "signal protocol react native", "expo end to end encryption", "libsignal react native"
 - **Evidence of demand:** Stack Overflow ["How to build a highly secure End to End Encryption React Native messaging app"](https://stackoverflow.com/questions/65604237/how-to-build-a-highly-secure-end-to-end-encryption-react-native-messaging-app) — 8,666 views, **zero answers**, open since January 2021 (figure API-verified; there is no quotable question text). An [`r/reactnative` Expo thread](https://www.reddit.com/r/reactnative/comments/1bsqbnr/signal_protocol_on_rn/) asking where keys live, how long they are retained, how to avoid leaking them to Supabase, and how many prekeys to generate still reads "Be the first to comment." The abandoned `@privacyresearch` port pulls ~29,800 downloads/month.
-- **Format:** Blog article (shipped) → `guides/expo-encrypted-chat`, `start/expo`.
+- **Format:** Blog article (shipped) → `start/expo-encrypted-chat`, `start/expo`.
 
 ### R2 — Adding a second device: Sesame in TypeScript
 
