@@ -1,0 +1,80 @@
+---
+title: Mapping application users to Signal Protocol accounts
+description: The OpenE2EE Signal Protocol SDK and Signal Protocol Relay add backend member resolution, opt-in open member lookup, and verifiable own-account statements.
+image: /social/blog/member-identity-signal-protocol-relay.png
+publishedAt: 2026-12-15
+author: OpenE2EE
+tags:
+  - OpenE2EE Signal Protocol Relay
+  - Signal Protocol
+  - Identity
+---
+
+**Who this is for:** a developer adding end-to-end encrypted messaging to an existing application, or building an encrypted app directly on Clerk or Firebase without a custom directory service.
+
+Every Signal Protocol session addresses a cryptographic account identifier. In the OpenE2EE Signal Protocol Relay, that identifier is a Relay account address (also exposed as `userId` on the SDK client). Your application already has its own user identifiers: a database primary key, a Better Auth user ID, a Clerk user subject, or a Firebase UID.
+
+The OpenE2EE Signal Protocol SDK (`@open-e2ee/signal-protocol-sdk`, MIT or Apache-2.0) and the OpenE2EE Signal Protocol Relay now bridge those two namespaces directly without introducing a separate directory database.
+
+## One owner for the join
+
+The Relay already verifies every external identity assertion on registration and recovery and maps `(mode, issuer, subject)` to one Relay account address. Instead of asking every application to maintain a second mutable table and keep it synchronized across recoveries and account deletions, the Relay exposes that verified binding through three narrow paths:
+
+1. **Backend member resolution** (`POST /v1/backend/members/resolve`) for applications with a server and custom-token signing keys.
+2. **Opt-in open member lookup** (`POST /v1/identity/members/resolve`) for client-first applications using Clerk, Firebase, or custom tokens.
+3. **Signed member statements** (`POST /v1/identity/statement`) when a device needs to prove its own `(mode, issuer, subject) -> accountAddress` binding offline.
+
+The relay never needs message plaintext or device private keys. It is not blind. It sees the outside of the envelope, and the outside of an envelope is real information.
+
+## Path 1: Add-on chat with a backend
+
+If your application already signs custom-token ES256 assertions for registration, your backend can resolve up to 100 application user IDs to Relay account addresses in one call using `@open-e2ee/signal-protocol-sdk/identity/server`:
+
+```ts
+import { resolveMembers } from '@open-e2ee/signal-protocol-sdk/identity/server';
+
+const results = await resolveMembers({
+  profile: 'prod',
+  publishableKey: process.env.OPEN_E2EE_SIGNAL_RELAY_PUBLISHABLE_KEY!,
+  privateKey: identitySigningPrivateKey,
+  kid: 'auth-key-2026',
+  issuer: 'https://auth.example.com',
+  audience: 'chat-app',
+  subjects: ['user_alice', 'user_bob'],
+});
+```
+
+`resolveMembers()` signs a short-lived member-resolve JWS with your active ES256 profile key. Because that token carries a distinct token-use claim from registration assertions, a resolve token cannot register or recover an account. Relay accepts resolve tokens with lifetimes up to 600 seconds and does not cache resolve-token replays; keep lifetimes short (for example, 60 seconds) and keep the signing key strictly server-side.
+
+Every response returns uniform `bound` or `unbound` items with `Cache-Control: no-store`. If you need cryptographic proof from a device before binding an account in your own database, verify a signed member statement offline with `verifyMemberStatement()` or `verifyAndBind()`.
+
+## Path 2: Client-first apps with Clerk or Firebase
+
+The Signal Protocol Relay accepts Clerk and Firebase sign-in as native identity providers in Sandbox and Production. For apps with little or no custom backend, open member lookup is off by default on every environment and can be enabled per environment in the Console once the environment uses an application-bound identity mode.
+
+On the device, pass your hosted client to `hostedSignalProtocolRelayMemberIdentity(client)`:
+
+```ts
+import { hostedSignalProtocolRelayMemberIdentity } from '@open-e2ee/signal-protocol-sdk';
+
+const members = hostedSignalProtocolRelayMemberIdentity(client);
+
+const me = await members.currentMember();
+const peer = await members.findMember('user_2abc');
+if (peer.state === 'bound') {
+  await client.send(peer.accountAddress, 'Hello from encrypted chat.');
+}
+```
+
+Open member lookup is bounded per account: up to 25 subjects per request and 200 subjects per rolling hour. Native provider subjects are bounded to 128 UTF-16 code units, and custom-token subjects are bounded to 1,024 UTF-16 code units. Signed member statements are bounded to 30 statements per rolling hour per account and expire after one hour.
+
+## Limits to design around
+
+State these boundaries before enabling open member lookup in Production:
+
+- **Enumeration exposure:** When open member lookup is enabled, any authenticated device in that environment can query up to 200 subjects per rolling hour and learn whether a subject has a bound Relay account address. Avoid guessable identifiers (such as sequential integers or email addresses) as subjects when open lookup is on.
+- **Device-owned environments:** Device-owned mode has no external application subjects. Both the Console and the Relay refuse to enable open member lookup on device-owned environments, and runtime lookup and statement routes fail closed.
+- **First-contact sender verification:** Open member lookup resolves `subject -> accountAddress`, not the reverse. When a device receives an encrypted message from an unknown sender address, include the sender's claimed subject inside the encrypted message body and confirm that `findMember(claimedSubject)` returns that exact `senderId` (or verify a signed `memberStatement()`).
+- **Review posture:** Reviewed continuously by adversarial AI agents; not audited by any independent firm.
+
+Read [Identity modes](https://docs.open-e2ee.dev/signal-relay/identity), [Backend identity and member verification](https://docs.open-e2ee.dev/signal-relay/backend-identity), and [Signal Protocol Relay client API](https://docs.open-e2ee.dev/reference/hosted-client) for the full contracts and error codes.
