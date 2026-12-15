@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+  <title id="title">Mapping application users to Signal Protocol accounts</title>
+  <desc id="desc">The OpenE2EE mark and wordmark beside a manifest plate: two open carrier brackets holding three opaque parcels, each marked with brass metadata ticks, with a fourth parcel in transit outside the carrier.</desc>
+  <rect width="1280" height="640" fill="#faf7f3"/>
+  <g>
+    <path d="M800 104 H888 V128 H824 V512 H888 V536 H800 Z" fill="#080808"/>
+    <path d="M1240 104 H1152 V128 H1216 V512 H1152 V536 H1240 Z" fill="#080808"/>
+    <path d="M704 440 L780 440 L768 556 L692 556 Z" fill="#32312f"/>
+    <rect x="708" y="426" width="2" height="10" fill="#a5700d"/><rect x="724" y="426" width="2" height="10" fill="#a5700d"/><rect x="740" y="426" width="2" height="10" fill="#a5700d"/><rect x="756" y="426" width="2" height="10" fill="#a5700d"/>
+    <path d="M856 150 L1120 150 L1120 214 L856 214 Z" fill="#32312f"/>
+    <rect x="860" y="136" width="2" height="10" fill="#a5700d"/><rect x="876" y="136" width="2" height="10" fill="#a5700d"/><rect x="892" y="136" width="2" height="10" fill="#a5700d"/><rect x="908" y="136" width="2" height="10" fill="#a5700d"/><rect x="924" y="136" width="2" height="10" fill="#a5700d"/><rect x="940" y="136" width="2" height="10" fill="#a5700d"/><rect x="956" y="136" width="2" height="10" fill="#a5700d"/>
+    <text x="856" y="238" fill="#807b74" font-family="'JetBrains Mono Variable', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="15">published · 2026-12-15</text>
+    <path d="M856 268 L1186 268 L1186 356 L856 356 Z" fill="#32312f"/>
+    <rect x="860" y="254" width="2" height="10" fill="#a5700d"/><rect x="876" y="254" width="2" height="10" fill="#a5700d"/><rect x="892" y="254" width="2" height="10" fill="#a5700d"/><rect x="908" y="254" width="2" height="10" fill="#a5700d"/><rect x="924" y="254" width="2" height="10" fill="#a5700d"/><rect x="940" y="254" width="2" height="10" fill="#a5700d"/><rect x="956" y="254" width="2" height="10" fill="#a5700d"/><rect x="972" y="254" width="2" height="10" fill="#a5700d"/><rect x="988" y="254" width="2" height="10" fill="#a5700d"/>
+    <text x="856" y="380" fill="#807b74" font-family="'JetBrains Mono Variable', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="15">opene2ee signal protocol relay</text>
+    <path d="M856 412 L1071 412 L1071 468 L856 468 Z" fill="#32312f"/>
+    <rect x="860" y="398" width="2" height="10" fill="#a5700d"/><rect x="876" y="398" width="2" height="10" fill="#a5700d"/><rect x="892" y="398" width="2" height="10" fill="#a5700d"/><rect x="908" y="398" width="2" height="10" fill="#a5700d"/><rect x="924" y="398" width="2" height="10" fill="#a5700d"/><rect x="940" y="398" width="2" height="10" fill="#a5700d"/>
+    <text x="856" y="492" fill="#807b74" font-family="'JetBrains Mono Variable', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="15">author · OpenE2EE</text>
+  </g>
+  <g transform="translate(69.58333333333333 50.76833333333333) scale(0.2877604166666667)">
+    <path d="M64 64 H202.24 V98.56 H98.56 V413.44 H202.24 V448 H64 Z" fill="#080808" fill-rule="evenodd"/>
+    <path d="M448 64 H309.76 V98.56 H413.44 V413.44 H309.76 V448 H448 Z" fill="#080808" fill-rule="evenodd"/>
+    <path d="M125.44 125.44 H386.56 V386.56 H125.44 Z M193.3312 250.7776 Q193.3312 245.5552 198.5536 245.5552 H214.2208 V219.4432 A41.7792 41.7792 0 0 1 297.7792 219.4432 V245.5552 H313.4464 Q318.6688 245.5552 318.6688 250.7776 V329.1136 Q318.6688 334.336 313.4464 334.336 H198.5536 Q193.3312 334.336 193.3312 329.1136 Z M235.1104 245.5552 H276.8896 V219.4432 A20.8896 20.8896 0 0 0 235.1104 219.4432 Z" fill="#080808" fill-rule="evenodd"/>
+  </g>
+  <text x="239.9375" y="166" fill="#080808" font-family="'Public Sans Variable', 'Public Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="85">
+    <tspan font-weight="600" letter-spacing="-0.85">Open</tspan><tspan font-weight="800" letter-spacing="-1.28">E2EE</tspan>
+  </text>
+  <rect x="88" y="240" width="692" height="1" fill="#ded9d3"/>
+  <text x="88" y="300" fill="#615d57" font-family="'Public Sans Variable', 'Public Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="28" font-weight="500">Mapping application users to Signal Protocol</text>
+  <text x="88" y="340" fill="#615d57" font-family="'Public Sans Variable', 'Public Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="28" font-weight="500">accounts</text>
+  <text x="88" y="556" fill="#807b74" font-family="'JetBrains Mono Variable', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace" font-size="19">open-e2ee.dev/blog</text>
+</svg>
