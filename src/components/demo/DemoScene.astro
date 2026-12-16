@@ -19,7 +19,7 @@ import { COLUMNS, DEVICE_METRICS, GEARS, LABELS, LOCKS, SIDES, SLOTS } from './d
  * DemoScene.astro owns the wide demo scene template and its Astro-scoped
  * <style> block (~1,850 lines of heavily commented, parent-state-coupled CSS).
  * Static configuration lives in demo-scene-config.ts; keeping the scoped CSS
- * in one Astro component preserves Astro's data-astro-cid scoping and the
+ * in one Astro component preserves Astro's scoped style isolation and the
  * demo-stylesheet / cssRules contract without leaking global selectors.
  */
 /*
