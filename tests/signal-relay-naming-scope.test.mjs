@@ -34,6 +34,7 @@ const ROLE_SCOPE_FILES = new Set([
   'tests/demo-run.test.mjs',
   'tests/demo-signal-relay.test.mjs',
   'tests/site-content.test.mjs',
+  'tests/site-product-and-demo-invariants.test.mjs',
 ]);
 
 function inRoleScope(path) {

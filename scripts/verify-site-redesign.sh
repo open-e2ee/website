@@ -142,7 +142,7 @@ sr_v10() {
 
 sr_v11() {
   have_chrome || return 1
-  node --test tests/site-content.test.mjs
+  node --test tests/site-*.test.mjs
 }
 
 sr_v12() {
