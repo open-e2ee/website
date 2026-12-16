@@ -422,14 +422,8 @@ test('offers every adapter as a real, complete, copyable program', () => {
         `${variant.storage}/${variant.signalRelay} is missing an import its adapter needs: ${line}`,
       );
     }
-    assert.match(
-      variant.code,
-      new RegExp(
-        `import \\{ ${store.symbol} \\} from "${capture.packageName}/${store.subpath}";`.replace(
-          /[/]/g,
-          '\\/',
-        ),
-      ),
+    assert.ok(
+      variant.code.includes(`import { ${store.symbol} } from "${capture.packageName}/${store.subpath}";`),
       `${variant.storage}/${variant.signalRelay} does not import its store`,
     );
     /* The relay has no construction line. The hosted client builds its

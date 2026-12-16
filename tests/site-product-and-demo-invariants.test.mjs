@@ -459,12 +459,16 @@ test('names the cost of E2EE in the deck that lists the benefits', async () => {
       return found;
     };
 
-    const reading = (source) =>
-      source
-        .replace(/<[^>]+>/g, '')
-        .replace(/&rsquo;/g, '’')
-        .replace(/\s+/g, ' ')
-        .trim();
+    const reading = (source) => {
+      let text = '';
+      let inTag = false;
+      for (const ch of source) {
+        if (ch === '<') inTag = true;
+        else if (ch === '>') inTag = false;
+        else if (!inTag) text += ch;
+      }
+      return text.replace(/&rsquo;/g, '’').replace(/\s+/g, ' ').trim();
+    };
 
     const leadSource = heroParagraph('data-hero-lead');
     const lead = reading(leadSource);
