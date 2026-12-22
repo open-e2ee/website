@@ -41,15 +41,14 @@ export const checks = {
 
 /** Direct production dependencies, from the README. */
 export const dependencies = {
-  direct: 6,
-  resolved: 6,
+  direct: 5,
+  resolved: 5,
   names: [
     '@noble/ciphers',
     '@noble/curves',
     '@noble/hashes',
     '@noble/post-quantum',
     'async-lock',
-    'unique-names-generator',
   ],
   /* There is no transitive entry to name. The only edges inside the tree are
      the `@noble` packages depending on one another, so the resolved count
