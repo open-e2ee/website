@@ -72,6 +72,17 @@ test('the hero offers a Relay project and the visual demo', () => {
   assert.equal(controls[0], filled[0], 'the free start is not the filled control');
 });
 
+test('the hero links to a fixed revision of the runnable Node.js example', () => {
+  const install = built.indexOf('data-install-copy');
+  const signalRelayStart = built.indexOf('id="signal-relay"');
+  assert.ok(install >= 0 && signalRelayStart > install, 'expected the install panel before the Relay section');
+  assert.match(
+    built.slice(install, signalRelayStart),
+    /<a\s[^>]*href="https:\/\/github\.com\/open-e2ee\/signal-protocol-js\/tree\/(?!0{40})[0-9a-f]{40}\/examples\/node-signal-relay-quickstart"[^>]*>[^<]+</,
+    'the hero panels do not link to the pinned local example',
+  );
+});
+
 test('the free plan is named, from the catalog, before the demo runs', () => {
   const named = built.indexOf(`>${free.name}<`);
   const demo = built.indexOf('id="demo"');

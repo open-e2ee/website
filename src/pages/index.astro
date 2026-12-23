@@ -139,6 +139,10 @@ const HERO_RAMP = 'min-[74rem]:[&_h2]:text-[1.75rem]';
  */
 const HERO_MARKS = 'text-[0.9375rem] leading-[1.55] text-text-3';
 
+// Keep the example revision in sync with the docs, Console and oe.
+const LOCAL_EXAMPLE =
+  'https://github.com/open-e2ee/signal-protocol-js/tree/353ba3c23473545d3b07fed80880c922f969572f/examples/node-signal-relay-quickstart';
+
 /*
  * The free start, at the foot of the Relay band.
  *
@@ -581,6 +585,11 @@ const runtimes = [
             the license band names the MIT or Apache-2.0 choice, the quickstart
             caveat below the feature band grades the
             stores, and /product carries the libsignal facts. */}
+        {/* The local example gives readers a way to run the code without signing up. */}
+        <p class:list={[HERO_MARKS, 'mx-auto max-w-[48rem] text-center']}>
+          <a class="underline" href={LOCAL_EXAMPLE}>Run the local Node.js example</a>{' '}
+          on macOS or Linux without an account. Use the Relay for delivery between devices.
+        </p>
       </div>
     </div>
   </section>
