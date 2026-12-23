@@ -72,7 +72,7 @@ test('the hero offers a Relay project and the visual demo', () => {
   assert.equal(controls[0], filled[0], 'the free start is not the filled control');
 });
 
-test('the install and code panels lead to the one runnable example, at a fixed commit', () => {
+test('the hero links to a fixed revision of the runnable Node.js example', () => {
   const install = built.indexOf('data-install-copy');
   const signalRelayStart = built.indexOf('id="signal-relay"');
   assert.ok(install >= 0 && signalRelayStart > install, 'expected the install panel before the Relay section');
